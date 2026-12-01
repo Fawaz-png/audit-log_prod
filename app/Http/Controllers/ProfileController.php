@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuditLogger;
+use App\Services\SessionSecurity;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +12,7 @@ use Inertia\Response;
 
 class ProfileController extends Controller
 {
-    public function edit(Request $request): Response
+    public function edit(Request $request, SessionSecurity $sessionSecurity): Response
     {
         $user = $request->user();
 
@@ -20,14 +21,16 @@ class ProfileController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'preferences' => $user->preferences ?? [
-                    'timezone' => 'UTC',
+                    'timezone' => 'Africa/Lagos',
                     'live_notification_alerts' => true,
                 ],
             ],
             'sessionPolicy' => [
                 'idleTimeoutMinutes' => (int) config('auth.session.idle_timeout'),
                 'absoluteTimeoutMinutes' => (int) config('auth.session.absolute_timeout'),
+                'singlePrivilegedSession' => $user->hasPermission('user.manage'),
             ],
+            'sessions' => $sessionSecurity->activeSessionsFor($request, $user),
         ]);
     }
 

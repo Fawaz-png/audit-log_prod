@@ -1,5 +1,5 @@
 <script setup>
-import { Head, useForm } from '@inertiajs/vue3'
+import { Head, Link, useForm } from '@inertiajs/vue3'
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout.vue'
 
 const props = defineProps({
@@ -11,12 +11,16 @@ const props = defineProps({
         type: Object,
         required: true,
     },
+    sessions: {
+        type: Array,
+        required: true,
+    },
 })
 
 const form = useForm({
     name: props.profile.name,
     preferences: {
-        timezone: props.profile.preferences?.timezone ?? 'UTC',
+        timezone: props.profile.preferences?.timezone ?? 'Africa/Lagos',
         live_notification_alerts: props.profile.preferences?.live_notification_alerts ?? true,
     },
 })
@@ -78,12 +82,34 @@ const revokeOtherSessions = () => revokeSessionsForm.post(route('profile.session
                         <p class="mt-1 text-xs leading-5 text-gray-500">
                             Sessions end after {{ sessionPolicy.idleTimeoutMinutes }} minutes without activity or {{ Math.round(sessionPolicy.absoluteTimeoutMinutes / 60) }} hours, whichever comes first. Closing the browser or stopping a local server does not sign you out.
                         </p>
+                        <p v-if="sessionPolicy.singlePrivilegedSession" class="mt-2 text-xs font-medium text-[#315d47]">
+                            Administrator accounts are limited to one active session. Signing in elsewhere ends the previous session.
+                        </p>
                     </div>
-                    <div>
+                    <div class="space-y-3">
                         <button type="button" class="profile-save-button" :disabled="revokeSessionsForm.processing" @click="revokeOtherSessions">
                             {{ revokeSessionsForm.processing ? 'Revoking sessions...' : 'Sign out other sessions' }}
                         </button>
-                        <p class="mt-2 text-xs text-gray-500">This keeps your current session active and requires other devices to sign in again.</p>
+                        <p class="text-xs text-gray-500">This keeps your current session active and requires other devices to sign in again.</p>
+                        <div v-if="sessions.length" class="divide-y divide-[#e5eae3] rounded border border-[#dce3db]">
+                            <div v-for="session in sessions" :key="session.id" class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div class="min-w-0">
+                                    <p class="break-words text-sm font-medium text-[#263830]">{{ session.device }}</p>
+                                    <p class="mt-1 text-xs text-gray-500">{{ session.ip_address || 'Unknown IP' }} · {{ new Date(session.last_activity * 1000).toLocaleString(undefined, { timeZone: profile.preferences?.timezone || undefined }) }}</p>
+                                    <span v-if="session.current" class="mt-2 inline-flex rounded-full bg-[#e6eee5] px-2 py-1 text-[10px] font-semibold text-[#315d47]">This device</span>
+                                </div>
+                                <Link
+                                    v-if="!session.current"
+                                    :href="route('profile.sessions.destroy', session.id)"
+                                    method="delete"
+                                    as="button"
+                                    class="app-action-secondary min-h-11 shrink-0"
+                                >
+                                    Sign out
+                                </Link>
+                            </div>
+                        </div>
+                        <p v-else class="text-sm text-gray-500">No other active sessions found.</p>
                     </div>
                 </section>
 

@@ -27,7 +27,7 @@ class HandleInertiaRequests extends Middleware
                         'role' => $request->user()->role?->slug,
                         'department' => $request->user()->department?->name,
                         'preferences' => $request->user()->preferences ?? [
-                            'timezone' => 'UTC',
+                            'timezone' => 'Africa/Lagos',
                             'live_notification_alerts' => true,
                         ],
                         'two_factor_enabled' => $request->user()?->hasEnabledTwoFactorAuthentication() ?? false,

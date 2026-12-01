@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
 use App\Models\Department;
+use App\Models\Permission;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -78,6 +80,87 @@ class SessionSecurityTest extends TestCase
                 'auth_session_version' => 1,
             ])
             ->get(route('dashboard'))
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_admin_sign_in_invalidates_sessions_from_the_previous_version(): void
+    {
+        $user = $this->createUser();
+        $permission = Permission::query()->create([
+            'name' => 'Manage users',
+            'slug' => 'user.manage',
+        ]);
+        $user->role->permissions()->attach($permission);
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])
+            ->assertRedirect()
+            ->assertSessionHas('auth_session_version', 2);
+
+        $this->assertSame(2, (int) $user->fresh()->session_version);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'NEW_DEVICE_LOGIN',
+            'user_id' => $user->id,
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => $user->id,
+            'type' => 'App\\Notifications\\NewDeviceLoginNotification',
+        ]);
+
+        $this->actingAs($user->fresh())
+            ->withSession([
+                'auth_session_started_at' => now()->timestamp,
+                'auth_session_last_activity_at' => now()->timestamp,
+                'auth_session_version' => 1,
+            ])
+            ->get(route('dashboard'))
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_profile_lists_and_revokes_only_the_current_users_selected_session(): void
+    {
+        $user = $this->createUser();
+        $sessionId = 'other-device-session';
+        DB::table('sessions')->insert([
+            'id' => $sessionId,
+            'user_id' => $user->id,
+            'ip_address' => '192.0.2.1',
+            'user_agent' => 'Test browser',
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ]);
+        $opaqueId = hash_hmac('sha256', $sessionId, (string) config('app.key'));
+
+        $this->actingAs($user)
+            ->get(route('profile.edit'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Profile/Edit')
+                ->has('sessions', 1)
+                ->where('sessions.0.device', 'Test browser')
+                ->where('sessions.0.current', false)
+            );
+
+        $this->delete(route('profile.sessions.destroy', $opaqueId))
+            ->assertRedirect(route('profile.edit'));
+
+        $this->assertDatabaseMissing('sessions', ['id' => $sessionId]);
+    }
+
+    public function test_stale_session_is_rejected_on_fortify_two_factor_routes(): void
+    {
+        $user = $this->createUser();
+        $user->increment('session_version');
+
+        $this->actingAs($user)
+            ->withSession([
+                'auth_session_started_at' => now()->timestamp,
+                'auth_session_last_activity_at' => now()->timestamp,
+                'auth_session_version' => 1,
+            ])
+            ->get(route('two-factor.recovery-codes'))
             ->assertRedirect(route('login'));
     }
 

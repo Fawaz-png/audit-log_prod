@@ -9,9 +9,14 @@ const stats = computed(() => page.props.stats ?? {})
 const recentFindings = computed(() => page.props.recentFindings ?? [])
 const overdueActions = computed(() => page.props.overdueActions ?? [])
 const statusBreakdown = computed(() => page.props.statusBreakdown ?? [])
-const timeZone = computed(() => page.props.auth?.user?.preferences?.timezone ?? 'UTC')
+const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const accountTimeZone = computed(() => page.props.auth?.user?.preferences?.timezone)
+const timeZone = computed(() => accountTimeZone.value && accountTimeZone.value !== 'UTC'
+    ? accountTimeZone.value
+    : browserTimeZone || 'Africa/Lagos')
 const clockDate = ref('')
 const clockTime = ref('')
+const clockTimeZone = ref('')
 let clockInterval
 
 const updateClock = () => {
@@ -26,8 +31,13 @@ const updateClock = () => {
     clockTime.value = new Intl.DateTimeFormat(undefined, {
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle: 'h23',
         timeZone: timeZone.value,
     }).format(now)
+    clockTimeZone.value = new Intl.DateTimeFormat(undefined, {
+        timeZone: timeZone.value,
+        timeZoneName: 'short',
+    }).formatToParts(now).find(part => part.type === 'timeZoneName')?.value ?? timeZone.value
 }
 
 onMounted(() => {
@@ -68,7 +78,7 @@ onUnmounted(() => {
                         <div class="dashboard-clock">
                             <p class="text-[10px] font-semibold tracking-[0.14em] text-white/55">YOUR ACCOUNT TIME</p>
                             <p class="mt-1 font-display text-2xl leading-none text-white">{{ clockTime }}</p>
-                            <p class="mt-1 text-xs text-white/65">{{ clockDate }}</p>
+                            <p class="mt-1 text-xs text-white/65">{{ clockDate }} · {{ clockTimeZone }}</p>
                         </div>
 
                         <Link v-if="page.props.auth.user.permissions?.includes('audit.view')"

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceAuthenticatedSessionLifetime;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreventBackHistory;
 use Illuminate\Foundation\Application;
@@ -18,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Register the Inertia middleware here
         $middleware->web(append: [
+            EnforceAuthenticatedSessionLifetime::class,
             HandleInertiaRequests::class,
             PreventBackHistory::class,
         ]);

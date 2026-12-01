@@ -17,7 +17,6 @@ use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\RolePermissionController;
 use App\Http\Controllers\SessionSecurityController;
 use App\Http\Controllers\UserController;
-use App\Http\Middleware\EnforceAuthenticatedSessionLifetime;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -62,7 +61,7 @@ Route::middleware('guest')->group(function () {
 });
 
 // Authenticated Routes
-Route::middleware(['auth', EnforceAuthenticatedSessionLifetime::class, EncryptHistory::class])->group(function () {
+Route::middleware(['auth', EncryptHistory::class])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])
         ->name('logout');
 
@@ -78,6 +77,8 @@ Route::middleware(['auth', EnforceAuthenticatedSessionLifetime::class, EncryptHi
 
     Route::post('/profile/sessions/revoke-others', [SessionSecurityController::class, 'revokeOtherSessions'])
         ->name('profile.sessions.revoke-others');
+    Route::delete('/profile/sessions/{session}', [SessionSecurityController::class, 'destroy'])
+        ->name('profile.sessions.destroy');
 
     Route::put('/profile', [ProfileController::class, 'update'])
         ->name('profile.update');

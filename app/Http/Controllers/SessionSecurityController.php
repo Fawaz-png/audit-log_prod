@@ -3,12 +3,33 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuditLogger;
+use App\Services\SessionSecurity;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SessionSecurityController extends Controller
 {
+    public function destroy(Request $request, string $session, SessionSecurity $sessionSecurity): RedirectResponse
+    {
+        $user = $request->user();
+        $sessionId = $sessionSecurity->resolveSessionId($user, $session);
+
+        abort_if($sessionId === null, 404);
+
+        DB::table('sessions')->where('id', $sessionId)->where('user_id', $user->id)->delete();
+
+        if (hash_equals($request->session()->getId(), $sessionId)) {
+            auth()->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login')->with('success', 'This session has been signed out.');
+        }
+
+        return back()->with('success', 'The selected session has been signed out.');
+    }
+
     public function revokeOtherSessions(Request $request, AuditLogger $auditLogger): RedirectResponse
     {
         $user = $request->user();
