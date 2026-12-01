@@ -359,7 +359,7 @@ watch(searchQuery, () => {
         <button v-if="mobileNavOpen" type="button" aria-label="Close navigation menu"
             class="app-nav-backdrop fixed inset-0 z-30 lg:hidden" @click="mobileNavOpen = false"></button>
 
-        <aside id="app-navigation" class="app-sidebar fixed inset-y-0 left-0 z-40 flex w-[min(84vw,280px)] -translate-x-full flex-col text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-[264px] lg:shrink-0 lg:translate-x-0"
+        <aside id="app-navigation" class="app-sidebar fixed inset-y-0 left-0 z-40 flex w-[min(84vw,280px)] flex-col text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-[264px] lg:shrink-0"
             :class="{ 'is-open': mobileNavOpen }">
             <Link :href="route('dashboard')" aria-label="IS Audit dashboard" class="app-brand flex items-center gap-3 border-b px-6 py-6" @click="mobileNavOpen = false">
                 <span class="app-brand-mark grid h-11 w-11 shrink-0 place-items-center text-sm font-bold">IA</span>
@@ -634,11 +634,11 @@ watch(searchQuery, () => {
 .app-sidebar {
     background: linear-gradient(165deg, #204b3d 0%, #16372e 58%, #102a24 100%);
     box-shadow: 8px 0 30px rgb(16 42 36 / 8%);
+    transform: translateX(-100%);
 }
 
 .app-sidebar.is-open {
     transform: translateX(0);
-    translate: 0 0;
 }
 
 .app-brand {
@@ -1092,6 +1092,10 @@ watch(searchQuery, () => {
 }
 
 @media (min-width: 1024px) {
+    .app-sidebar {
+        transform: none;
+    }
+
     .app-main-column {
         width: calc(100% - 264px);
     }

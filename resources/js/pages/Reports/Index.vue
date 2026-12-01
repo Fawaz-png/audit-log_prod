@@ -35,10 +35,10 @@ const label = (value) => value?.replaceAll('_', ' ').toLocaleLowerCase().replace
             </header>
 
             <section aria-label="Portfolio indicators" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <div class="report-metric"><span>Active audits</span><strong>{{ summary.active_audits }}</strong></div>
-                <div class="report-metric"><span>Open findings</span><strong>{{ summary.open_findings }}</strong></div>
-                <div class="report-metric report-metric--risk"><span>High / critical open</span><strong>{{ summary.high_risk_findings }}</strong></div>
-                <div class="report-metric report-metric--overdue"><span>Past-due actions</span><strong>{{ summary.overdue_actions }}</strong><small>Open actions with an agreed date before today.</small></div>
+                <Link :href="route('audits.index')" class="report-metric report-metric--interactive"><span>Active audits</span><strong>{{ summary.active_audits }}</strong><small>Explore the audit register <span aria-hidden="true">↗</span></small></Link>
+                <Link :href="route('findings.index', { open: 1 })" class="report-metric report-metric--interactive"><span>Open findings</span><strong>{{ summary.open_findings }}</strong><small>Review open findings <span aria-hidden="true">↗</span></small></Link>
+                <Link :href="route('findings.index', { risk: 'HIGH,CRITICAL', open: 1 })" class="report-metric report-metric--risk report-metric--interactive"><span>High / critical open</span><strong>{{ summary.high_risk_findings }}</strong><small>Filter high-risk findings <span aria-hidden="true">↗</span></small></Link>
+                <Link :href="route('findings.index', { overdue: 1 })" class="report-metric report-metric--overdue report-metric--interactive"><span>Past-due actions</span><strong>{{ summary.overdue_actions }}</strong><small>View overdue remediation <span aria-hidden="true">↗</span></small></Link>
             </section>
 
             <section class="grid gap-8 xl:grid-cols-[1.3fr_1fr]">
@@ -48,13 +48,13 @@ const label = (value) => value?.replaceAll('_', ' ').toLocaleLowerCase().replace
                         <h3 class="mt-1 text-base font-semibold text-gray-900">Findings by audited unit</h3>
                     </div>
                     <div v-if="departmentExposure.length" class="divide-y divide-[#dce3db] border-y border-[#dce3db]">
-                        <div v-for="department in departmentExposure" :key="department.id" class="report-row">
+                        <Link v-for="department in departmentExposure" :key="department.id" :href="route('findings.index', { department: department.id })" class="report-row report-row--interactive">
                             <div class="flex items-baseline justify-between gap-3">
                                 <span class="truncate text-sm font-medium text-gray-800">{{ department.department_name }}</span>
                                 <span class="shrink-0 text-xs tabular-nums text-gray-500">{{ department.finding_count }} findings · {{ department.high_risk_count }} high risk</span>
                             </div>
                             <div class="report-bar-track"><span class="report-bar-fill" :style="{ width: barWidth(department.finding_count, maxDepartmentFindings) }"></span></div>
-                        </div>
+                        </Link>
                     </div>
                     <p v-else class="border-y border-[#dce3db] py-6 text-sm text-gray-500">No findings are visible in this report scope.</p>
                 </div>
@@ -66,13 +66,13 @@ const label = (value) => value?.replaceAll('_', ' ').toLocaleLowerCase().replace
                             <h3 class="mt-1 text-base font-semibold text-gray-900">Findings by rating</h3>
                         </div>
                         <div class="divide-y divide-[#dce3db] border-y border-[#dce3db]">
-                            <div v-for="risk in riskBreakdown" :key="risk.risk_rating" class="report-row">
+                            <Link v-for="risk in riskBreakdown" :key="risk.risk_rating" :href="route('findings.index', { risk: risk.risk_rating })" class="report-row report-row--interactive">
                                 <div class="flex items-center justify-between gap-3">
                                     <span class="text-sm font-medium text-gray-800">{{ label(risk.risk_rating) }}</span>
                                     <span class="text-sm font-semibold tabular-nums text-gray-900">{{ risk.total }}</span>
                                 </div>
                                 <div class="report-bar-track"><span class="report-bar-fill" :class="`is-${risk.risk_rating.toLowerCase()}`" :style="{ width: barWidth(risk.total, maxRiskTotal) }"></span></div>
-                            </div>
+                            </Link>
                             <p v-if="!riskBreakdown.length" class="py-4 text-sm text-gray-500">No risk-rated findings yet.</p>
                         </div>
                     </section>
@@ -82,13 +82,13 @@ const label = (value) => value?.replaceAll('_', ' ').toLocaleLowerCase().replace
                             <p class="app-section-kicker">WORKFLOW HEALTH</p>
                             <h3 class="mt-1 text-base font-semibold text-gray-900">Current finding stages</h3>
                         </div>
-                        <dl class="divide-y divide-[#dce3db] border-y border-[#dce3db]">
-                            <div v-for="stage in statusBreakdown" :key="stage.status" class="flex items-center justify-between gap-4 py-2.5">
-                                <dt class="text-sm text-gray-600">{{ label(stage.status) }}</dt>
+                        <div class="divide-y divide-[#dce3db] border-y border-[#dce3db]">
+                            <div v-for="stage in statusBreakdown" :key="stage.status" class="flex items-center justify-between gap-4 py-1">
+                                <dt class="text-sm text-gray-600"><Link :href="route('findings.index', { status: stage.status })" class="flex min-h-11 items-center hover:text-[#204b3d]">{{ label(stage.status) }}</Link></dt>
                                 <dd class="text-sm font-semibold tabular-nums text-gray-900">{{ stage.total }}</dd>
                             </div>
                             <p v-if="!statusBreakdown.length" class="py-4 text-sm text-gray-500">No workflow activity yet.</p>
-                        </dl>
+                        </div>
                     </section>
                 </div>
             </section>
@@ -105,6 +105,31 @@ const label = (value) => value?.replaceAll('_', ' ').toLocaleLowerCase().replace
     border: 1px solid #dce3db;
     background: #fffefb;
     padding: 16px;
+}
+
+.report-metric--interactive {
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.report-metric--interactive:hover,
+.report-metric--interactive:focus-visible,
+.report-row--interactive:hover,
+.report-row--interactive:focus-visible {
+    border-color: #91a996;
+    box-shadow: 0 6px 18px rgb(16 42 36 / 7%);
+}
+
+.report-metric--interactive:focus-visible,
+.report-row--interactive:focus-visible {
+    outline: 2px solid #315d47;
+    outline-offset: 2px;
+}
+
+.report-metric small {
+    color: #64716a;
+    font-size: 11px;
 }
 
 .report-metric span {
@@ -132,6 +157,16 @@ const label = (value) => value?.replaceAll('_', ' ').toLocaleLowerCase().replace
     display: grid;
     gap: 10px;
     padding: 13px 2px;
+}
+
+.report-row--interactive {
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 140ms ease;
+}
+
+.report-row--interactive:hover {
+    background: #f8faf6;
 }
 
 .report-bar-track {

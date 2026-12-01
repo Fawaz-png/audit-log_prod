@@ -19,6 +19,7 @@ use App\Services\FindingEvidenceService;
 use App\Services\FindingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -89,16 +90,68 @@ class FindingController extends Controller
     {
         $this->authorize('viewAny', Finding::class);
 
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in([
+                Finding::STATUS_OPEN,
+                Finding::STATUS_RESPONSE_RECEIVED,
+                Finding::STATUS_ACTION_PENDING_APPROVAL,
+                Finding::STATUS_REMEDIATION_IN_PROGRESS,
+                Finding::STATUS_READY_FOR_VERIFICATION,
+                Finding::STATUS_CLOSURE_REQUESTED,
+                Finding::STATUS_CLOSURE_REJECTED,
+                Finding::STATUS_VERIFIED,
+                Finding::STATUS_CLOSED,
+            ])],
+            'risk' => ['nullable', Rule::in(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'HIGH,CRITICAL'])],
+            'department' => ['nullable', 'integer', 'min:1'],
+            'overdue' => ['nullable', Rule::in(['1'])],
+            'open' => ['nullable', Rule::in(['1'])],
+        ]);
+
         $visibleAuditIds = Audit::query()
             ->visibleTo($request->user())
             ->select('audits.id');
 
+        $findings = Finding::query()
+            ->whereIn('audit_id', $visibleAuditIds)
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($filters['risk'] ?? null, fn ($query, $risk) => $query->whereIn('risk_rating', explode(',', $risk)))
+            ->when($filters['open'] ?? null, fn ($query) => $query->whereNotIn('status', [
+                Finding::STATUS_VERIFIED,
+                Finding::STATUS_CLOSED,
+            ]))
+            ->when($filters['overdue'] ?? null, fn ($query) => $query->whereHas(
+                'actions',
+                fn ($query) => $query
+                    ->whereNotNull('agreed_due_date')
+                    ->whereDate('agreed_due_date', '<', today())
+                    ->whereNotIn('status', [FindingAction::STATUS_COMPLETED, FindingAction::STATUS_REJECTED])
+            ))
+            ->when($filters['department'] ?? null, fn ($query, $departmentId) => $query->whereHas(
+                'audit',
+                fn ($query) => $query->where('department_id', $departmentId)
+            ))
+            ->when($filters['search'] ?? null, function ($query, $search): void {
+                $query->where(function ($query) use ($search): void {
+                    $query->where('reference', 'like', '%'.$search.'%')
+                        ->orWhere('title', 'like', '%'.$search.'%');
+                });
+            });
+
         return Inertia::render('Findings/Index', [
-            'findings' => Finding::query()
-                ->whereIn('audit_id', $visibleAuditIds)
+            'findings' => $findings
                 ->with(['audit:id,reference,title,department_id', 'audit.department:id,name'])
                 ->latest('updated_at')
                 ->paginate(25),
+            'filters' => [
+                'search' => $filters['search'] ?? '',
+                'status' => $filters['status'] ?? '',
+                'risk' => $filters['risk'] ?? '',
+                'department' => $filters['department'] ?? '',
+                'overdue' => $filters['overdue'] ?? '',
+                'open' => $filters['open'] ?? '',
+            ],
         ]);
     }
 

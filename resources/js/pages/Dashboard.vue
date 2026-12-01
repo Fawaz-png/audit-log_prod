@@ -88,42 +88,48 @@ onUnmounted(() => {
                 </div>
 
                 <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    <div class="dashboard-metric">
+                    <Link v-if="page.props.auth.user.permissions?.includes('audit.view')" :href="route('audits.index')" class="dashboard-metric dashboard-metric--card">
                         <span class="dashboard-metric-index">01</span>
                         <p class="text-sm text-gray-600">Active Audits</p>
                         <p class="mt-4 font-display text-4xl text-gray-900">{{ stats.activeAudits ?? 0 }}</p>
-                    </div>
+                        <span class="dashboard-metric-hint">Browse audits <span aria-hidden="true">↗</span></span>
+                    </Link>
 
-                    <div class="dashboard-metric">
+                    <Link :href="route('findings.index', { overdue: 1 })" class="dashboard-metric dashboard-metric--card">
                         <span class="dashboard-metric-index">02</span>
                         <p class="text-sm text-gray-600">Open Findings</p>
                         <p class="mt-4 font-display text-4xl text-gray-900">{{ stats.openFindings ?? 0 }}</p>
-                    </div>
+                        <span class="dashboard-metric-hint">View findings <span aria-hidden="true">↗</span></span>
+                    </Link>
 
-                    <div class="dashboard-metric">
+                    <Link :href="route('findings.index', { status: 'OPEN' })" class="dashboard-metric dashboard-metric--card">
                         <span class="dashboard-metric-index">03</span>
                         <p class="text-sm text-gray-600">Pending Responses</p>
                         <p class="mt-4 font-display text-4xl text-gray-900">{{ stats.pendingResponses ?? 0 }}</p>
-                    </div>
+                        <span class="dashboard-metric-hint">Review pending <span aria-hidden="true">↗</span></span>
+                    </Link>
 
-                    <div class="dashboard-metric">
+                    <Link :href="route('findings.index', { status: 'CLOSURE_REQUESTED' })" class="dashboard-metric dashboard-metric--card">
                         <span class="dashboard-metric-index">04</span>
                         <p class="text-sm text-gray-600">Pending Closure Reviews</p>
                         <p class="mt-4 font-display text-4xl text-gray-900">{{ stats.pendingClosureRequests ?? 0 }}</p>
-                    </div>
+                        <span class="dashboard-metric-hint">Review closures <span aria-hidden="true">↗</span></span>
+                    </Link>
 
-                    <div class="dashboard-metric">
+                    <Link :href="route('findings.index', { open: 1 })" class="dashboard-metric dashboard-metric--card">
                         <span class="dashboard-metric-index">05</span>
                         <p class="text-sm text-gray-600">Past-due actions</p>
                         <p class="mt-4 font-display text-4xl text-gray-900">{{ stats.overdueActions ?? 0 }}</p>
                         <p class="mt-2 text-xs text-gray-500">Open actions with an agreed date before today.</p>
-                    </div>
+                        <span class="dashboard-metric-hint">Open findings <span aria-hidden="true">↗</span></span>
+                    </Link>
 
-                    <div class="dashboard-metric">
+                    <Link :href="route('findings.index', { risk: 'HIGH,CRITICAL', open: 1 })" class="dashboard-metric dashboard-metric--card">
                         <span class="dashboard-metric-index">06</span>
                         <p class="text-sm text-gray-600">High / Critical Open</p>
                         <p class="mt-4 font-display text-4xl text-gray-900">{{ stats.highRiskFindings ?? 0 }}</p>
-                    </div>
+                        <span class="dashboard-metric-hint">Explore risk exposure <span aria-hidden="true">↗</span></span>
+                    </Link>
                 </div>
             </section>
 
@@ -202,8 +208,8 @@ onUnmounted(() => {
                             <h2 class="mt-1 text-base font-semibold text-gray-900">Findings by status</h2>
                         </div>
                         <dl class="divide-y divide-[#dce3db] border-y border-[#dce3db]">
-                            <div v-for="item in statusBreakdown" :key="item.status" class="flex items-center justify-between py-2.5">
-                                <dt class="text-sm text-gray-600">{{ item.status.replaceAll('_', ' ') }}</dt>
+                            <div v-for="item in statusBreakdown" :key="item.status" class="flex items-center justify-between gap-3 py-2.5">
+                                <dt class="text-sm text-gray-600"><Link :href="route('findings.index', { status: item.status })" class="flex min-h-11 items-center hover:text-[#204b3d]">{{ item.status.replaceAll('_', ' ') }}</Link></dt>
                                 <dd class="text-sm font-semibold tabular-nums text-gray-900">{{ item.total }}</dd>
                             </div>
                             <p v-if="!statusBreakdown.length" class="py-3 text-sm text-gray-500">No workflow activity yet.</p>
@@ -321,6 +327,34 @@ onUnmounted(() => {
     border: 1px solid #dce3db;
     background: #fffefb;
     padding: 18px 20px;
+}
+
+.dashboard-metric--card {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.dashboard-metric--card:hover,
+.dashboard-metric--card:focus-visible {
+    border-color: #91a996;
+    box-shadow: 0 8px 22px rgb(16 42 36 / 8%);
+    transform: translateY(-2px);
+}
+
+.dashboard-metric--card:focus-visible,
+.dashboard-metric--card:focus-visible p {
+    outline: 2px solid #315d47;
+    outline-offset: 2px;
+}
+
+.dashboard-metric-hint {
+    display: block;
+    margin-top: 10px;
+    color: #315d47;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 .dashboard-metric-index {

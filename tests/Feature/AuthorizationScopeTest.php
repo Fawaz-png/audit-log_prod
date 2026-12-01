@@ -130,9 +130,14 @@ class AuthorizationScopeTest extends TestCase
         $department = $this->createDepartment('Finance');
         $otherDepartment = $this->createDepartment('Operations');
         $auditee = $this->createUser('auditee', $department, ['audit.view']);
+        $auditee->update(['active' => true]);
         $departmentAudit = $this->createAudit($department, 'AUD-FIN-001');
         $otherAudit = $this->createAudit($otherDepartment, 'AUD-OPS-001');
         $departmentFinding = $this->createFinding($departmentAudit, 'FND-FIN-001');
+        $departmentFinding->update([
+            'risk_rating' => 'HIGH',
+            'status' => 'CLOSURE_REQUESTED',
+        ]);
         $this->createFinding($otherAudit, 'FND-OPS-001');
 
         $this->actingAs($auditee)
@@ -141,6 +146,21 @@ class AuthorizationScopeTest extends TestCase
                 ->component('Findings/Index')
                 ->where('findings.total', 1)
                 ->where('findings.data.0.id', $departmentFinding->id)
+            );
+
+        $this->get(route('findings.index', [
+            'department' => $department->id,
+            'risk' => 'HIGH,CRITICAL',
+            'status' => 'CLOSURE_REQUESTED',
+            'search' => 'FND-FIN',
+        ]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('findings.total', 1)
+                ->where('findings.data.0.id', $departmentFinding->id)
+                ->where('filters.department', (string) $department->id)
+                ->where('filters.risk', 'HIGH,CRITICAL')
+                ->where('filters.status', 'CLOSURE_REQUESTED')
+                ->where('filters.search', 'FND-FIN')
             );
     }
 
