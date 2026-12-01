@@ -1,13 +1,3 @@
-FROM node:22-bookworm-slim AS frontend
-
-WORKDIR /app
-
-COPY package.json package-lock.json ./
-RUN npm ci
-
-COPY . .
-RUN npm run build
-
 FROM php:8.5-cli AS vendor
 
 WORKDIR /app
@@ -21,6 +11,17 @@ RUN composer install \
     --prefer-dist \
     --optimize-autoloader \
     --no-scripts
+
+FROM node:22-bookworm-slim AS frontend
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+COPY --from=vendor /app/vendor/tightenco/ziggy ./vendor/tightenco/ziggy
+RUN npm run build
 
 FROM php:8.5-apache
 
